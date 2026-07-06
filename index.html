@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DataScope — Analyze CSV data instantly</title>
+<meta name="description" content="A local-first CSV analytics dashboard. Upload, explore, clean, and visualize data entirely inside your browser.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%23000%22/><path d=%22M22 68 L38 40 L54 56 L78 26%22 stroke=%22%23E8D2A8%22 stroke-width=%228%22 fill=%22none%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Ambient background grid -->
+<div class="bg-grid" aria-hidden="true"></div>
+<div class="bg-glow" aria-hidden="true"></div>
+
+<!-- ============ HEADER ============ -->
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M3 17 L8 10 L13 14 L21 5" stroke="#E8D2A8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="21" cy="5" r="1.6" fill="#E8D2A8"/>
+        </svg>
+      </span>
+      <div class="brand-text">
+        <h1 class="brand-name">DataScope</h1>
+        <p class="brand-subtitle">Analyze CSV data instantly. Everything stays inside your browser.</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="badge-local" title="No servers involved">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 6v6c0 5 3.4 9.4 8 10 4.6-.6 8-5 8-10V6l-8-4z" stroke="#E8D2A8" stroke-width="1.6"/></svg>
+        Runs 100% locally
+      </span>
+    </div>
+  </div>
+</header>
+
+<main class="app-main">
+
+  <!-- ============ UPLOAD SECTION ============ -->
+  <section class="upload-section" id="upload-section">
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload a CSV file">
+      <div class="dropzone-glow" aria-hidden="true"></div>
+      <div class="dropzone-content">
+        <div class="upload-icon" aria-hidden="true">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
+            <path d="M12 16V4M12 4L7 9M12 4l5 5" stroke="#E8D2A8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="#E8D2A8" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h2 class="dropzone-title">Drop your CSV file here</h2>
+        <p class="dropzone-or">or</p>
+        <button class="btn-primary" id="choose-file-btn" type="button">Choose CSV File</button>
+        <input type="file" id="file-input" accept=".csv" hidden aria-label="CSV file input">
+        <p class="dropzone-hint">Only .csv files are accepted · files never leave this device</p>
+      </div>
+    </div>
+
+    <!-- File meta info, hidden until a file is loaded -->
+    <div class="file-meta" id="file-meta" hidden>
+      <div class="file-meta-item">
+        <span class="file-meta-label">Filename</span>
+        <span class="file-meta-value" id="meta-filename">—</span>
+      </div>
+      <div class="file-meta-item">
+        <span class="file-meta-label">Rows</span>
+        <span class="file-meta-value" id="meta-rows">—</span>
+      </div>
+      <div class="file-meta-item">
+        <span class="file-meta-label">Columns</span>
+        <span class="file-meta-value" id="meta-columns">—</span>
+      </div>
+      <div class="file-meta-item">
+        <span class="file-meta-label">File size</span>
+        <span class="file-meta-value" id="meta-size">—</span>
+      </div>
+      <div class="file-meta-item">
+        <span class="file-meta-label">Upload time</span>
+        <span class="file-meta-value" id="meta-time">—</span>
+      </div>
+      <button class="btn-ghost" id="new-file-btn" type="button">Load another file</button>
+    </div>
+  </section>
+
+  <!-- ============ DASHBOARD (hidden until data loaded) ============ -->
+  <div id="dashboard" hidden>
+
+    <!-- KPI CARDS -->
+    <section class="kpi-grid" aria-label="Dataset overview">
+      <div class="kpi-card">
+        <span class="kpi-label">Total Rows</span>
+        <span class="kpi-value" id="kpi-rows">0</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Total Columns</span>
+        <span class="kpi-value" id="kpi-columns">0</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Missing Values</span>
+        <span class="kpi-value" id="kpi-missing">0</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Duplicate Rows</span>
+        <span class="kpi-value" id="kpi-duplicates">0</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Numeric Columns</span>
+        <span class="kpi-value" id="kpi-numeric">0</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Categorical Columns</span>
+        <span class="kpi-value" id="kpi-categorical">0</span>
+      </div>
+    </section>
+
+    <!-- TAB NAVIGATION -->
+    <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+      <button class="tab-btn active" data-tab="table" role="tab" aria-selected="true">Table</button>
+      <button class="tab-btn" data-tab="filters" role="tab" aria-selected="false">Filters</button>
+      <button class="tab-btn" data-tab="statistics" role="tab" aria-selected="false">Statistics</button>
+      <button class="tab-btn" data-tab="charts" role="tab" aria-selected="false">Visualizations</button>
+      <button class="tab-btn" data-tab="cleaning" role="tab" aria-selected="false">Data Cleaning</button>
+      <button class="tab-btn" data-tab="export" role="tab" aria-selected="false">Export</button>
+    </nav>
+
+    <!-- ===== TABLE VIEW ===== -->
+    <section class="tab-panel active" id="panel-table" role="tabpanel">
+      <div class="panel-toolbar">
+        <div class="search-box">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="#9a9a9a" stroke-width="1.8"/><path d="M21 21l-4.3-4.3" stroke="#9a9a9a" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <input type="text" id="table-search" placeholder="Search all columns…" aria-label="Search table">
+        </div>
+        <div class="toolbar-right">
+          <label class="rows-per-page-label" for="rows-per-page">Rows per page</label>
+          <select id="rows-per-page" aria-label="Rows per page">
+            <option value="10">10</option>
+            <option value="25" selected>25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap" id="table-wrap">
+        <table class="data-table" id="data-table">
+          <thead id="table-head"></thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="pagination"></div>
+    </section>
+
+    <!-- ===== FILTERS ===== -->
+    <section class="tab-panel" id="panel-filters" role="tabpanel">
+      <div class="panel-header">
+        <h3>Filter your data</h3>
+        <p class="panel-subtitle">Add one or more conditions. All conditions must match (AND logic).</p>
+      </div>
+      <div id="filters-list" class="filters-list"></div>
+      <button class="btn-secondary" id="add-filter-btn" type="button">+ Add filter</button>
+      <div class="filters-actions">
+        <span id="filters-result-count" class="filters-result-count"></span>
+        <button class="btn-ghost" id="clear-filters-btn" type="button">Clear all filters</button>
+      </div>
+    </section>
+
+    <!-- ===== STATISTICS ===== -->
+    <section class="tab-panel" id="panel-statistics" role="tabpanel">
+      <div class="panel-header">
+        <h3>Column statistics</h3>
+        <p class="panel-subtitle">Select a column to see its summary statistics.</p>
+      </div>
+      <div class="stats-controls">
+        <label for="stats-column-select">Column</label>
+        <select id="stats-column-select"></select>
+      </div>
+      <div class="stats-grid" id="stats-grid"></div>
+    </section>
+
+    <!-- ===== CHARTS ===== -->
+    <section class="tab-panel" id="panel-charts" role="tabpanel">
+      <div class="panel-header">
+        <h3>Visualizations</h3>
+        <p class="panel-subtitle">Choose a chart type and axes to visualize your data.</p>
+      </div>
+      <div class="chart-controls">
+        <div class="chart-control-item">
+          <label for="chart-type-select">Chart type</label>
+          <select id="chart-type-select">
+            <option value="bar">Bar Chart</option>
+            <option value="line">Line Chart</option>
+            <option value="pie">Pie Chart</option>
+            <option value="doughnut">Doughnut Chart</option>
+            <option value="scatter">Scatter Plot</option>
+            <option value="histogram">Histogram</option>
+          </select>
+        </div>
+        <div class="chart-control-item">
+          <label for="chart-x-select">X axis</label>
+          <select id="chart-x-select"></select>
+        </div>
+        <div class="chart-control-item" id="chart-y-wrap">
+          <label for="chart-y-select">Y axis</label>
+          <select id="chart-y-select"></select>
+        </div>
+        <button class="btn-primary" id="generate-chart-btn" type="button">Generate chart</button>
+      </div>
+      <div class="chart-canvas-wrap">
+        <canvas id="main-chart" aria-label="Data visualization" role="img"></canvas>
+        <p class="chart-empty-state" id="chart-empty-state">Configure the controls above and generate a chart.</p>
+      </div>
+    </section>
+
+    <!-- ===== DATA CLEANING ===== -->
+    <section class="tab-panel" id="panel-cleaning" role="tabpanel">
+      <div class="panel-header">
+        <h3>Data cleaning tools</h3>
+        <p class="panel-subtitle">Transform your dataset. Changes apply immediately across the dashboard.</p>
+      </div>
+      <div class="cleaning-grid">
+        <div class="cleaning-card">
+          <h4>Remove duplicates</h4>
+          <p>Delete rows that are exact duplicates of another row.</p>
+          <button class="btn-secondary" id="clean-duplicates-btn" type="button">Remove duplicates</button>
+        </div>
+        <div class="cleaning-card">
+          <h4>Remove empty rows</h4>
+          <p>Delete rows where every cell is empty.</p>
+          <button class="btn-secondary" id="clean-empty-rows-btn" type="button">Remove empty rows</button>
+        </div>
+        <div class="cleaning-card">
+          <h4>Replace missing values</h4>
+          <p>Fill blank cells in a chosen column with a value.</p>
+          <div class="cleaning-inline-controls">
+            <select id="replace-column-select"></select>
+            <input type="text" id="replace-value-input" placeholder="Replacement value">
+          </div>
+          <button class="btn-secondary" id="clean-replace-btn" type="button">Replace missing</button>
+        </div>
+        <div class="cleaning-card">
+          <h4>Trim spaces</h4>
+          <p>Remove leading and trailing whitespace from every text cell.</p>
+          <button class="btn-secondary" id="clean-trim-btn" type="button">Trim spaces</button>
+        </div>
+        <div class="cleaning-card">
+          <h4>Rename column</h4>
+          <p>Give a column a new, clearer name.</p>
+          <div class="cleaning-inline-controls">
+            <select id="rename-column-select"></select>
+            <input type="text" id="rename-value-input" placeholder="New column name">
+          </div>
+          <button class="btn-secondary" id="clean-rename-btn" type="button">Rename column</button>
+        </div>
+        <div class="cleaning-card">
+          <h4>Delete column</h4>
+          <p>Permanently remove a column from the dataset.</p>
+          <div class="cleaning-inline-controls">
+            <select id="delete-column-select"></select>
+          </div>
+          <button class="btn-danger" id="clean-delete-column-btn" type="button">Delete column</button>
+        </div>
+      </div>
+      <div class="reset-row">
+        <button class="btn-ghost" id="reset-dataset-btn" type="button">Reset dataset to original upload</button>
+      </div>
+    </section>
+
+    <!-- ===== EXPORT ===== -->
+    <section class="tab-panel" id="panel-export" role="tabpanel">
+      <div class="panel-header">
+        <h3>Export your data</h3>
+        <p class="panel-subtitle">Download the current, cleaned dataset in the format you need.</p>
+      </div>
+      <div class="export-grid">
+        <div class="export-card">
+          <h4>CSV</h4>
+          <p>Standard comma-separated values file with your current edits applied.</p>
+          <button class="btn-primary" id="export-csv-btn" type="button">Download .csv</button>
+        </div>
+        <div class="export-card">
+          <h4>JSON</h4>
+          <p>An array of row objects, ready for use in code or other tools.</p>
+          <button class="btn-primary" id="export-json-btn" type="button">Download .json</button>
+        </div>
+        <div class="export-card">
+          <h4>Excel-compatible CSV</h4>
+          <p>UTF-8 CSV with a byte-order mark, formatted to open cleanly in Excel.</p>
+          <button class="btn-primary" id="export-excel-btn" type="button">Download for Excel</button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Empty state prompt when no data yet, shown below upload -->
+  <p class="no-data-note" id="no-data-note">Upload a CSV file above to unlock the full dashboard.</p>
+
+</main>
+
+<!-- ============ SOCIAL DOCK ============ -->
+<aside class="social-dock" aria-label="Social links">
+  <a href="https://github.com/akruzz" target="_blank" rel="noopener noreferrer" class="social-link" data-tooltip="GitHub">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-1.04-.01-1.88-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.5-1.11-1.5-.9-.63.07-.62.07-.62 1 .07 1.53 1.05 1.53 1.05.9 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.31.1-2.74 0 0 .84-.28 2.75 1.05a9.3 9.3 0 0 1 2.5-.35c.85 0 1.71.12 2.5.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.43.2 2.48.1 2.74.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.8-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.6.69.49A10.26 10.26 0 0 0 22 12.25C22 6.58 17.52 2 12 2z" fill="#E8D2A8"/></svg>
+    <span class="tooltip">GitHub</span>
+  </a>
+  <a href="https://www.instagram.com/artemkruzak/" target="_blank" rel="noopener noreferrer" class="social-link" data-tooltip="Instagram">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" stroke="#E8D2A8" stroke-width="1.6"/><circle cx="12" cy="12" r="4.3" stroke="#E8D2A8" stroke-width="1.6"/><circle cx="17.4" cy="6.6" r="1.15" fill="#E8D2A8"/></svg>
+    <span class="tooltip">Instagram</span>
+  </a>
+</aside>
+
+<!-- ============ FOOTER ============ -->
+<footer class="site-footer">
+  <p>Everything happens locally in your browser. Your data never leaves your device.</p>
+</footer>
+
+<!-- Toast notifications -->
+<div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
